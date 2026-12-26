@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import gradio as gr
+import numpy as np
 from faster_whisper import WhisperModel
 
 MODEL_DIR = os.environ.get("WHISPER_MODEL_DIR", "models/whisper_turbo_hi_ct2_int8")
@@ -58,6 +59,34 @@ def get_model() -> tuple[WhisperModel, str, str]:
         return _cached_model, device, compute_type
 
 
+def _load_audio_16k_mono(audio_path: str) -> np.ndarray:
+    """Decode any audio file to 16 kHz mono float32 without hitting faster-whisper's PyAV kwarg bug."""
+    try:
+        import soundfile as sf
+
+        data, sr = sf.read(audio_path, dtype="float32", always_2d=True)
+        mono = data.mean(axis=1)
+        if sr != 16000:
+            import librosa
+
+            mono = librosa.resample(mono, orig_sr=sr, target_sr=16000)
+        return np.ascontiguousarray(mono, dtype=np.float32)
+    except Exception:
+        # Fallback for formats soundfile may not read (e.g. browser mic .webm / .m4a):
+        # use PyAV directly without the removed `metadata_errors` kwarg.
+        import av
+
+        resampler = av.AudioResampler(format="flt", layout="mono", rate=16000)
+        chunks: list[np.ndarray] = []
+        with av.open(audio_path, mode="r") as container:
+            for frame in container.decode(audio=0):
+                for out_frame in resampler.resample(frame):
+                    chunks.append(out_frame.to_ndarray().reshape(-1))
+        if not chunks:
+            return np.zeros(0, dtype=np.float32)
+        return np.ascontiguousarray(np.concatenate(chunks), dtype=np.float32)
+
+
 def transcribe_audio(
     audio_path: str | None,
     language: str,
@@ -71,10 +100,11 @@ def transcribe_audio(
 
     model, device, compute_type = get_model()
     lang_arg = None if language == "auto" else language
+    audio_16k = _load_audio_16k_mono(audio_path)
 
     t0 = time.perf_counter()
     segments_gen, info = model.transcribe(
-        audio_path,
+        audio_16k,
         language=lang_arg,
         task="transcribe",
         beam_size=int(beam_size),
