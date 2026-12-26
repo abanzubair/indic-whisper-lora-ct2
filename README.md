@@ -18,7 +18,7 @@ Evaluated on **284 held-out Hindi utterances (30.15 min)** from `ai4bharat/Indic
 - **Quantization tradeoff (`bf16` → CT2 `int8` + VAD):** **4.0× smaller** than merged FP32 (`3.1 GB → 788 MB`), **1.37× realtime on CPU alone** (`bs=1`), with only **+1.22 pp WER / +0.48 pp CER** delta.
 - **Overall vs. base (`base bf16` → `CT2 int8 + VAD`):** **-10.29 pp WER (-25.4% relative)** — **168 improved** vs. **50 regressed** (`66` unchanged).
 
-> Model card for Hugging Face Hub: [MODEL_CARD.md](MODEL_CARD.md)
+> Model weights & model card on Hugging Face Hub: [`abanzubair/whisper-large-v3-turbo-indicvoices-hi-lora`](https://huggingface.co/abanzubair/whisper-large-v3-turbo-indicvoices-hi-lora) (includes `lora_adapter/` and `ct2_int8/`) · Local copy: [MODEL_CARD.md](MODEL_CARD.md)
 
 ## Architecture & Pipeline
 
@@ -87,6 +87,7 @@ scripts/
   error_analysis.py          # Worst-N errors & utterance-level before/after comparisons
 tests/
   test_core.py               # Unit checks for normalization, WER/CER, and artifact export
+app.py                       # Gradio demo (mic/upload, Silero VAD tuning, live latency/RTF stats)
 MODEL_CARD.md                # Hugging Face Hub-ready model card
 ```
 
