@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# Datasets & artifacts
+data/
+outputs/
+models/
+cache/
+hf_cache/
+*.wav
+*.flac
+*.mp3
+*.arrow
+*.safetensors
+*.bin
+
+# Logs & env
+.env
+runs/
+wandb/
+*.log
+.DS_Store

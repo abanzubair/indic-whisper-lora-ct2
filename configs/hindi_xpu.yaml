@@ -1,0 +1,55 @@
+# Local Intel XPU config tuned for Meteor Lake-P Arc Graphics (15 GiB shared RAM).
+# Uses smaller batch size + smaller initial data slice to avoid exhausting system RAM.
+
+dataset:
+  repo_id: "ai4bharat/IndicVoices"
+  language_config: "hindi"       # Any IndicVoices config (e.g., hindi, tamil, bengali)
+  whisper_language: "hi"         # Whisper language code (e.g., hi, ta, bn)
+  task: "transcribe"
+  transcript_field: "normalized" # Prefer "normalized" for ASR; falls back to "text"/"verbatim"
+  train_split: "train"
+  valid_split: "valid"
+  train_hours: 2.0               # Safe starting slice for iGPU; scale up as RAM/time allow
+  valid_hours: 0.5
+  sampling_rate: 16000
+  min_duration_sec: 0.5
+  max_duration_sec: 30.0
+  shard_size: 250                # Smaller Arrow shards to keep peak RAM low during streaming
+  seed: 42
+
+model:
+  base_model: "openai/whisper-large-v3-turbo"
+  max_label_length: 448
+
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "out_proj"
+
+training:
+  num_train_epochs: 3
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8   # Effective batch size = 16
+  learning_rate: 1.0e-4
+  warmup_ratio: 0.08
+  weight_decay: 0.01
+  lr_scheduler_type: "cosine"
+  gradient_checkpointing: true
+  logging_steps: 10
+  eval_steps: 50
+  save_steps: 50
+  save_total_limit: 3
+  predict_with_generate: false     # Fast loss-only eval on iGPU; run full WER eval via eval_baseline.py
+  dataloader_num_workers: 2
+  max_eval_samples_during_train: 100
+  feature_cache_num_proc: 2
+  noise_aug_prob: 0.0
+  noise_aug_snr_db_min: 10.0
+  noise_aug_snr_db_max: 25.0
+  seed: 42

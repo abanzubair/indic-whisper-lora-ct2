@@ -1,0 +1,57 @@
+# Default configuration tuned for a single 15-16 GB GPU (Kaggle/Colab T4).
+# Auto-uses bf16 when the GPU supports it (L4/A100); falls back to fp16 on T4.
+
+dataset:
+  repo_id: "ai4bharat/IndicVoices"
+  language_config: "hindi"       # Any IndicVoices config (e.g., hindi, tamil, bengali)
+  whisper_language: "hi"         # Whisper language code (e.g., hi, ta, bn)
+  task: "transcribe"
+  transcript_field: "normalized" # Prefer "normalized" for ASR; falls back to "text"/"verbatim"
+  train_split: "train"
+  valid_split: "valid"
+  train_hours: 6.0
+  valid_hours: 1.0
+  sampling_rate: 16000
+  min_duration_sec: 0.5
+  max_duration_sec: 30.0
+  shard_size: 500                # Flush to Arrow shard every N clips to bound RAM during streaming
+  seed: 42
+
+model:
+  base_model: "openai/whisper-large-v3-turbo"
+  max_label_length: 448
+
+lora:
+  r: 32
+  alpha: 64
+  dropout: 0.05
+  # Note: whisper-large-v3-turbo has 32 encoder layers and only 4 decoder layers.
+  # Targeting attention projections across both encoder and decoder preserves multilingual
+  # capacity while giving enough trainable parameters on the compact decoder.
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "out_proj"
+
+training:
+  num_train_epochs: 3
+  per_device_train_batch_size: 4
+  per_device_eval_batch_size: 8
+  gradient_accumulation_steps: 4   # Effective batch size = 16
+  learning_rate: 1.0e-4
+  warmup_ratio: 0.08
+  weight_decay: 0.01
+  lr_scheduler_type: "cosine"
+  gradient_checkpointing: true
+  logging_steps: 25
+  eval_steps: 200
+  save_steps: 200
+  save_total_limit: 2
+  dataloader_num_workers: 2
+  max_eval_samples_during_train: 250 # Keep periodic gen eval fast; run full eval afterward
+  feature_cache_num_proc: 2
+  noise_aug_prob: 0.0              # Set e.g. 0.3 for noisy-audio ablation
+  noise_aug_snr_db_min: 10.0
+  noise_aug_snr_db_max: 25.0
+  seed: 42
